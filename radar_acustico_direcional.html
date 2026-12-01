@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Radar Acústico Direcional</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fonte Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            radarBg: '#0b1120',
+            radarCard: '#111827',
+            radarBorder: '#1e293b',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    /* Estilização customizada para sliders em telas touch */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 9999px;
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 9999px;
+      background: #06b6d4;
+      border: 2px solid #ecfeff;
+      margin-top: -8px;
+      box-shadow: 0 0 10px rgba(6, 182, 212, 0.6);
+    }
+    input[type="range"].amber-slider::-webkit-slider-thumb {
+      background: #f59e0b;
+      border: 2px solid #fef3c7;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.6);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center pb-12 selection:bg-cyan-500/30">
+
+  <!-- Toast de Notificações (Substitui alert/confirm) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Cabeçalho -->
+  <header class="w-full max-w-xl px-4 pt-4 pb-2 flex items-center justify-between border-b border-slate-800/80">
+    <div class="flex items-center gap-3">
+      <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center relative">
+        <span id="live-dot" class="w-2.5 h-2.5 rounded-full bg-slate-600 absolute top-1.5 right-1.5 transition-colors"></span>
+        <svg class="w-6 h-6 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" stroke-opacity="0.3"></circle>
+          <circle cx="12" cy="12" r="5" stroke-opacity="0.6"></circle>
+          <path stroke-linecap="round" d="M12 12l6-6M12 3v2M12 19v2M3 12h2M19 12h2"></path>
+        </svg>
+      </div>
+      <div>
+        <h1 class="text-lg font-bold tracking-tight text-slate-100 leading-tight">Radar Acústico</h1>
+        <p class="text-xs text-slate-400">Localizador Direcional de Ruído</p>
+      </div>
+    </div>
+
+    <!-- Botão Principal Ligar/Desligar Microfone -->
+    <button id="btn-toggle-audio" class="px-4 py-2.5 rounded-xl font-semibold text-sm flex items-center gap-2 bg-cyan-600 hover:bg-cyan-500 active:scale-95 text-white shadow-lg shadow-cyan-900/30 transition-all">
+      <svg id="icon-mic" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"></path>
+        <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"></path>
+      </svg>
+      <span id="label-audio">Iniciar Mic</span>
+    </button>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="w-full max-w-xl px-4 mt-4 flex flex-col gap-4">
+
+    <!-- Seção Colapsável: Como Usar -->
+    <details class="group bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+      <summary class="flex items-center justify-between px-4 py-3 cursor-pointer select-none text-sm font-medium text-cyan-300 hover:bg-slate-800/50 transition-colors">
+        <span class="flex items-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path stroke-linecap="round" d="M12 16v-4M12 8h.01"></path>
+          </svg>
+          Como Usar (Dicas para Tubo de Papelão e Ecos)
+        </span>
+        <svg class="w-4 h-4 transition-transform group-open:rotate-180 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"></path>
+        </svg>
+      </summary>
+      <div class="px-4 pb-4 pt-1 text-xs text-slate-300 space-y-2 border-t border-slate-800/80 leading-relaxed">
+        <p><strong class="text-cyan-400">1. Acoplamento:</strong> Prenda o tubo de papelão (ex: rolo de papel toalha) direcionado ao microfone inferior do celular. Evite tampar o microfone com os dedos.</p>
+        <p><strong class="text-cyan-400">2. Trave na Frequência:</strong> Inicie o microfone quando o alarme tocar e clique em <strong>Detectar Pico</strong> (ou toque direto no pico mais alto do gráfico de espectro). Alarmes de ré costumam ficar entre <strong>1000 Hz e 3500 Hz</strong>.</p>
+        <p><strong class="text-cyan-400">3. Varredura Lenta:</strong> Ative a bússola e gire o corpo devagar em 360° (ou pela abertura da janela/varanda). Como o bipe é intermitente, segure cada direção por 2 a 3 segundos para o radar registrar o pico.</p>
+        <p><strong class="text-amber-400">4. Cuidado com Ecos:</strong> Prédios vizinhos refletem o som! Faça leituras em <strong>2 ou 3 locais diferentes</strong> (ex: varandas ou ruas distintas), salve as leituras e cruze as linhas de azimute no mapa com seus vizinhos.</p>
+      </div>
+    </details>
+
+    <!-- Card 1: Radar Polar 360° e Bússola -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            Radar Polar 360°
+            <span id="compass-status-badge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700">Bússola Inativa</span>
+          </h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <!-- Botão Permissão Bússola (Essencial para iOS) -->
+          <button id="btn-compass" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition-colors">
+            Ativar Bússola
+          </button>
+          <!-- Toggle Modo Manual -->
+          <button id="btn-manual-mode" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+            Manual
+          </button>
+        </div>
+      </div>
+
+      <!-- Métricas Principais de Direção -->
+      <div class="grid grid-cols-2 gap-2.5 mb-3">
+        <div class="bg-slate-950/70 border border-slate-800/90 rounded-xl p-2.5 flex flex-col items-center">
+          <span class="text-[11px] uppercase tracking-wider text-slate-400">Azimute Atual</span>
+          <div class="font-mono text-xl font-bold text-cyan-400 mt-0.5">
+            <span id="val-current-azimuth">0</span>° <span id="val-current-cardinal" class="text-sm text-cyan-300/80">N</span>
+          </div>
+        </div>
+        <div class="bg-slate-950/70 border border-amber-500/30 rounded-xl p-2.5 flex flex-col items-center">
+          <span class="text-[11px] uppercase tracking-wider text-amber-400/90">Direção do Pico</span>
+          <div class="font-mono text-xl font-bold text-amber-400 mt-0.5">
+            <span id="val-peak-azimuth">--</span> <span id="val-peak-cardinal" class="text-sm text-amber-300/80"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Canvas do Radar Polar -->
+      <div class="relative w-full aspect-square max-w-[340px] mx-auto my-2">
+        <canvas id="radar-canvas" class="w-full h-full block rounded-full"></canvas>
+      </div>
+
+      <!-- Controle Manual de Azimute (Visível no modo manual) -->
+      <div id="manual-azimuth-panel" class="hidden mt-3 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
+        <div class="flex justify-between items-center text-xs mb-1.5">
+          <span class="text-slate-300 font-medium">Azimute Manual (Simulação / Sem Bússola)</span>
+          <span id="manual-slider-val" class="font-mono text-cyan-400 font-bold">0° (N)</span>
+        </div>
+        <input id="slider-manual-azimuth" type="range" min="0" max="359" value="0" class="w-full" />
+      </div>
+
+      <!-- Controles da Varredura -->
+      <div class="grid grid-cols-2 gap-2.5 mt-4">
+        <button id="btn-pause-scan" class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all active:scale-95">
+          <svg id="icon-pause" class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 9v6m4-6v6"></path>
+          </svg>
+          <span id="label-pause">Pausar Varredura</span>
+        </button>
+        <button id="btn-clear-radar" class="py-2.5 px-3 rounded-xl font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 bg-slate-800 hover:bg-red-950/60 hover:border-red-500/40 text-slate-200 hover:text-red-300 border border-slate-700 transition-all active:scale-95">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+          </svg>
+          Limpar Radar
+        </button>
+      </div>
+    </section>
+
+    <!-- Card 2: Espectro de Frequência e Filtro Passa-Banda -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-200">Espectro de Frequência</h2>
+          <p class="text-[11px] text-slate-400">Toque no gráfico para selecionar o tom do alarme</p>
+        </div>
+        <button id="btn-detect-peak" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/40 flex items-center gap-1.5 transition-all active:scale-95">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+          </svg>
+          Detectar Pico
+        </button>
+      </div>
+
+      <!-- Canvas do Espectro (200 Hz a 6000 Hz) -->
+      <div class="relative w-full h-40 bg-slate-950 rounded-xl border border-slate-800 overflow-hidden mb-3 touch-none">
+        <canvas id="spectrum-canvas" class="w-full h-full block cursor-crosshair"></canvas>
+      </div>
+
+      <!-- Medidor de Intensidade na Banda Alvo + Peak Hold -->
+      <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 mb-4">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-slate-300 font-medium">Sinal na Banda Alvo</span>
+          <div class="flex items-center gap-3 font-mono">
+            <span class="text-cyan-400 font-bold"><span id="val-signal-pct">0</span>% <span class="text-[10px] text-slate-500">(<span id="val-signal-db">-100</span> dB)</span></span>
+            <span class="text-amber-400 text-[11px]">Pico: <strong id="val-peak-hold">0%</strong></span>
+            <button id="btn-reset-peak-hold" title="Zerar Pico" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700">Zerar</button>
+          </div>
+        </div>
+        <!-- Barra de Progresso com marcador de Peak Hold -->
+        <div class="relative w-full h-3.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+          <div id="bar-signal-level" class="h-full w-0 bg-gradient-to-r from-cyan-500 via-amber-400 to-red-500 transition-[width] duration-75 rounded-full"></div>
+          <div id="bar-peak-marker" class="absolute top-0 bottom-0 w-1 bg-white shadow-[0_0_8px_#fff] transition-[left] duration-75" style="left: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Sliders de Frequência Alvo e Largura de Banda -->
+      <div class="space-y-3">
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Frequência Alvo</span>
+            <span id="label-target-freq" class="font-mono font-bold text-amber-400">2500 Hz</span>
+          </div>
+          <input id="slider-target-freq" type="range" min="300" max="6000" step="10" value="2500" class="w-full amber-slider" />
+        </div>
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span class="text-slate-400">Largura da Banda (±)</span>
+            <span id="label-bandwidth" class="font-mono font-bold text-cyan-400">±150 Hz</span>
+          </div>
+          <input id="slider-bandwidth" type="range" min="50" max="500" step="10" value="150" class="w-full" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Card 3: Registro de Triangulação -->
+    <section class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3 flex items-center gap-2">
+        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+        </svg>
+        Registro de Triangulação
+      </h2>
+
+      <div class="flex flex-col sm:flex-row gap-2 mb-3">
+        <input id="input-location-label" type="text" placeholder="Local (ex: Varanda Apt 42, Portaria...)" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-cyan-500" />
+        <button id="btn-save-reading" class="px-4 py-2.5 rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white shadow-lg shadow-emerald-900/30 transition-all whitespace-nowrap">
+          Salvar Leitura
+        </button>
+      </div>
+
+      <!-- Lista de Leituras Salvas -->
+      <div id="readings-list" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+        <p id="empty-readings-msg" class="text-xs text-slate-500 text-center py-4 border border-dashed border-slate-800 rounded-xl">
+          Nenhuma leitura salva ainda. Faça uma varredura e salve para compartilhar com os vizinhos.
+        </p>
+      </div>
+
+      <!-- Botão Copiar Tudo -->
+      <div id="copy-all-container" class="hidden mt-3 pt-3 border-t border-slate-800 flex justify-between items-center gap-2">
+        <button id="btn-copy-all" class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/40 transition-colors flex items-center justify-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path>
+          </svg>
+          Copiar Resumo (WhatsApp)
+        </button>
+        <button id="btn-clear-readings" class="py-2 px-3 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-red-950/60 text-slate-400 hover:text-red-300 border border-slate-700 transition-colors">
+          Limpar Lista
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /**
+     * =========================================================================
+     * RADAR ACÚSTICO DIRECIONAL - LÓGICA PRINCIPAL
+     * =========================================================================
+     */
+
+    // --- Constantes de Configuração ---
+    const FFT_SIZE = 2048;
+    const MIN_FREQ_DISPLAY = 200;
+    const MAX_FREQ_DISPLAY = 6000;
+    const NUM_SECTORS = 72; // 72 setores de 5 graus cada (360 / 72 = 5°)
+    const SECTOR_DEG = 360 / NUM_SECTORS;
+
+    // --- Estado da Aplicação ---
+    const state = {
+      isAudioActive: false,
+      isScanningPaused: false,
+      isManualMode: false,
+      compassActive: false,
+
+      // Áudio
+      audioCtx: null,
+      analyser: null,
+      mediaStream: null,
+      sampleRate: 48000,
+      freqDataByte: null,
+      freqDataFloat: null,
+
+      // Filtro Alvo
+      targetFreq: 2500,
+      bandwidth: 150,
+
+      // Níveis de Sinal
+      currentSignalPct: 0,
+      currentSignalDb: -100,
+      peakHoldPct: 0,
+
+      // Bússola & Radar
+      currentAzimuth: 0, // 0 a 359°
+      sectors: new Float32Array(NUM_SECTORS), // Armazena o pico (0 a 100%) de cada setor
+      peakSectorIndex: -1,
+      peakSectorValue: 0,
+
+      // Leituras Salvas
+      readings: []
+    };
+
+    // --- Referências do DOM ---
+    const el = {
+      toastContainer: document.getElementById('toast-container'),
+      liveDot: document.getElementById('live-dot'),
+      btnToggleAudio: document.getElementById('btn-toggle-audio'),
+      labelAudio: document.getElementById('label-audio'),
+
+      compassStatusBadge: document.getElementById('compass-status-badge'),
+      btnCompass: document.getElementById('btn-compass'),
+      btnManualMode: document.getElementById('btn-manual-mode'),
+      manualAzimuthPanel: document.getElementById('manual-azimuth-panel'),
+      sliderManualAzimuth: document.getElementById('slider-manual-azimuth'),
+      manualSliderVal: document.getElementById('manual-slider-val'),
+
+      valCurrentAzimuth: document.getElementById('val-current-azimuth'),
+      valCurrentCardinal: document.getElementById('val-current-cardinal'),
+      valPeakAzimuth: document.getElementById('val-peak-azimuth'),
+      valPeakCardinal: document.getElementById('val-peak-cardinal'),
+
+      radarCanvas: document.getElementById('radar-canvas'),
+      btnPauseScan: document.getElementById('btn-pause-scan'),
+      labelPause: document.getElementById('label-pause'),
+      btnClearRadar: document.getElementById('btn-clear-radar'),
+
+      spectrumCanvas: document.getElementById('spectrum-canvas'),
+      btnDetectPeak: document.getElementById('btn-detect-peak'),
+      valSignalPct: document.getElementById('val-signal-pct'),
+      valSignalDb: document.getElementById('val-signal-db'),
+      valPeakHold: document.getElementById('val-peak-hold'),
+      btnResetPeakHold: document.getElementById('btn-reset-peak-hold'),
+      barSignalLevel: document.getElementById('bar-signal-level'),
+      barPeakMarker: document.getElementById('bar-peak-marker'),
+
+      sliderTargetFreq: document.getElementById('slider-target-freq'),
+      labelTargetFreq: document.getElementById('label-target-freq'),
+      sliderBandwidth: document.getElementById('slider-bandwidth'),
+      labelBandwidth: document.getElementById('label-bandwidth'),
+
+      inputLocationLabel: document.getElementById('input-location-label'),
+      btnSaveReading: document.getElementById('btn-save-reading'),
+      readingsList: document.getElementById('readings-list'),
+      emptyReadingsMsg: document.getElementById('empty-readings-msg'),
+      copyAllContainer: document.getElementById('copy-all-container'),
+      btnCopyAll: document.getElementById('btn-copy-all'),
+      btnClearReadings: document.getElementById('btn-clear-readings'),
+    };
+
+    const radarCtx = el.radarCanvas.getContext('2d');
+    const spectrumCtx = el.spectrumCanvas.getContext('2d');
+
+    // =========================================================================
+    // UTILITÁRIOS (Toasts, Cardeais, Clipboard)
+    // =========================================================================
+
+    function showToast(message, type = 'info') {
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-slate-800/95 border-cyan-500/50 text-cyan-100',
+        success: 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100',
+        warn: 'bg-amber-950/95 border-amber-500/50 text-amber-100',
+        error: 'bg-red-950/95 border-red-500/50 text-red-100',
+      };
+      toast.className = `px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium shadow-2xl backdrop-blur-md text-center transition-all duration-300 opacity-0 -translate-y-2 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      el.toastContainer.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('opacity-0', '-translate-y-2');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    function getCardinalDirection(deg) {
+      const dirs = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'];
+      const index = Math.round(((deg % 360) / 45)) % 8;
+      return dirs[index];
+    }
+
+    /**
+     * Copia texto para a área de transferência usando document.execCommand('copy')
+     * para máxima compatibilidade em iframes e dispositivos móveis.
+     */
+    function copyTextToClipboard(text) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        textarea.style.left = '-9999px';
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        const successful = document.execCommand('copy');
+        document.body.removeChild(textarea);
+        if (successful) {
+          showToast('Resumo copiado! Cole no WhatsApp dos vizinhos.', 'success');
+        } else {
+          showToast('Não foi possível copiar automaticamente.', 'error');
+        }
+      } catch (err) {
+        showToast('Erro ao copiar texto.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // CAPTURA DE ÁUDIO (Web Audio API)
+    // =========================================================================
+
+    async function toggleAudio() {
+      if (state.isAudioActive) {
+        stopAudio();
+      } else {
+        await startAudio();
+      }
+    }
+
+    async function startAudio() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('Seu navegador não suporta captura de microfone (use HTTPS).', 'error');
+          return;
+        }
+
+        // Desativa explicitamente filtros automáticos para leitura crua e precisa
+        const constraints = {
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false
+          }
+        };
+
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        const audioCtx = new AudioContextClass();
+
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = FFT_SIZE;
+        analyser.smoothingTimeConstant = 0.2;
+
+        source.connect(analyser);
+
+        state.mediaStream = stream;
+        state.audioCtx = audioCtx;
+        state.analyser = analyser;
+        state.sampleRate = audioCtx.sampleRate;
+        state.freqDataByte = new Uint8Array(analyser.frequencyBinCount);
+        state.freqDataFloat = new Float32Array(analyser.frequencyBinCount);
+        state.isAudioActive = true;
+
+        updateAudioUI(true);
+        showToast('Microfone ativo (sem ganho automático).', 'success');
+      } catch (err) {
+        console.error('Erro ao iniciar microfone:', err);
+        showToast('Permissão de microfone negada ou indisponível.', 'error');
+      }
+    }
+
+    function stopAudio() {
+      if (state.mediaStream) {
+        state.mediaStream.getTracks().forEach(track => track.stop());
+      }
+      if (state.audioCtx) {
+        state.audioCtx.close();
+      }
+      state.isAudioActive = false;
+      state.analyser = null;
+      state.audioCtx = null;
+      state.mediaStream = null;
+      state.currentSignalPct = 0;
+      state.currentSignalDb = -100;
+
+      updateAudioUI(false);
+      showToast('Microfone desligado.', 'info');
+    }
+
+    function updateAudioUI(active) {
+      if (active) {
+        el.btnToggleAudio.classList.remove('bg-cyan-600', 'hover:bg-cyan-500');
+        el.btnToggleAudio.classList.add('bg-red-600', 'hover:bg-red-500');
+        el.labelAudio.textContent = 'Parar Mic';
+        el.liveDot.classList.remove('bg-slate-600');
+        el.liveDot.classList.add('bg-emerald-400', 'animate-pulse');
+      } else {
+        el.btnToggleAudio.classList.remove('bg-red-600', 'hover:bg-red-500');
+        el.btnToggleAudio.classList.add('bg-cyan-600', 'hover:bg-cyan-500');
+        el.labelAudio.textContent = 'Iniciar Mic';
+        el.liveDot.classList.remove('bg-emerald-400', 'animate-pulse');
+        el.liveDot.classList.add('bg-slate-600');
+      }
+    }
+
+    /**
+     * Converte frequência (Hz) para índice do bin FFT
+     */
+    function freqToBin(freq) {
+      const binWidth = state.sampleRate / FFT_SIZE;
+      return Math.round(freq / binWidth);
+    }
+
+    /**
+     * Converte índice do bin FFT para frequência (Hz)
+     */
+    function binToFreq(bin) {
+      return bin * (state.sampleRate / FFT_SIZE);
+    }
+
+    /**
+     * Detecta automaticamente a frequência tonal mais forte entre 500 Hz e 5000 Hz
+     */
+    function detectPeakFrequency() {
+      if (!state.isAudioActive || !state.freqDataByte) {
+        showToast('Inicie o microfone primeiro para detectar o pico.', 'warn');
+        return;
+      }
+
+      const startBin = Math.max(1, freqToBin(500));
+      const endBin = Math.min(state.freqDataByte.length - 1, freqToBin(5000));
+
+      let maxVal = -1;
+      let maxBin = startBin;
+
+      for (let i = startBin; i <= endBin; i++) {
+        if (state.freqDataByte[i] > maxVal) {
+          maxVal = state.freqDataByte[i];
+          maxBin = i;
+        }
+      }
+
+      if (maxVal < 25) {
+        showToast('Sinal muito fraco. Aguarde o bipe tocar e tente novamente.', 'warn');
+        return;
+      }
+
+      const detectedFreq = Math.round(binToFreq(maxBin) / 10) * 10;
+      const clampedFreq = Math.max(300, Math.min(6000, detectedFreq));
+      setTargetFrequency(clampedFreq);
+      showToast(`Pico travado em ${clampedFreq} Hz!`, 'success');
+    }
+
+    function setTargetFrequency(freq) {
+      state.targetFreq = freq;
+      el.sliderTargetFreq.value = freq;
+      el.labelTargetFreq.textContent = `${freq} Hz`;
+    }
+
+    // =========================================================================
+    // BÚSSOLA & ORIENTAÇÃO (DeviceOrientation API)
+    // =========================================================================
+
+    function handleOrientation(event) {
+      if (state.isManualMode) return;
+
+      let heading = null;
+
+      // iOS Safari fornece webkitCompassHeading (0 = Norte verdadeiro/magnético)
+      if (typeof event.webkitCompassHeading === 'number' && !isNaN(event.webkitCompassHeading)) {
+        heading = event.webkitCompassHeading;
+      } else if (event.alpha !== null && !isNaN(event.alpha)) {
+        // Android / Padrão W3C: alpha gira no sentido anti-horário
+        heading = (360 - event.alpha) % 360;
+      }
+
+      if (heading !== null) {
+        if (!state.compassActive) {
+          state.compassActive = true;
+          updateCompassBadge();
+        }
+        state.currentAzimuth = (Math.round(heading) + 360) % 360;
+        updateAzimuthDisplay();
+      }
+    }
+
+    async function activateCompass() {
+      // Sai do modo manual se estiver ativo
+      if (state.isManualMode) {
+        toggleManualMode(false);
+      }
+
+      try {
+        // iOS 13+ exige solicitação explícita de permissão via gesto do usuário
+        if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const response = await DeviceOrientationEvent.requestPermission();
+          if (response !== 'granted') {
+            showToast('Permissão da bússola negada. Use o modo Manual.', 'error');
+            toggleManualMode(true);
+            return;
+          }
+        }
+
+        window.removeEventListener('deviceorientationabsolute', handleOrientation, true);
+        window.removeEventListener('deviceorientation', handleOrientation, true);
+
+        if ('ondeviceorientationabsolute' in window) {
+          window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+        } else {
+          window.addEventListener('deviceorientation', handleOrientation, true);
+        }
+
+        showToast('Bússola ativada! Gire o celular lentamente.', 'info');
+
+        // Verifica após 2 segundos se algum dado chegou (ex: desktop sem sensor)
+        setTimeout(() => {
+          if (!state.compassActive && !state.isManualMode) {
+            showToast('Sensor de bússola não detectado. Ativando modo Manual.', 'warn');
+            toggleManualMode(true);
+          }
+        }, 2000);
+      } catch (err) {
+        console.error('Erro na bússola:', err);
+        showToast('Erro ao acessar bússola. Use o modo Manual.', 'error');
+        toggleManualMode(true);
+      }
+    }
+
+    function toggleManualMode(forceState) {
+      state.isManualMode = typeof forceState === 'boolean' ? forceState : !state.isManualMode;
+
+      if (state.isManualMode) {
+        el.manualAzimuthPanel.classList.remove('hidden');
+        el.btnManualMode.classList.add('bg-cyan-600', 'text-white', 'border-cyan-500');
+        el.btnManualMode.classList.remove('bg-slate-800', 'text-slate-300', 'border-slate-700');
+        state.currentAzimuth = parseInt(el.sliderManualAzimuth.value, 10) || 0;
+        updateAzimuthDisplay();
+      } else {
+        el.manualAzimuthPanel.classList.add('hidden');
+        el.btnManualMode.classList.remove('bg-cyan-600', 'text-white', 'border-cyan-500');
+        el.btnManualMode.classList.add('bg-slate-800', 'text-slate-300', 'border-slate-700');
+      }
+      updateCompassBadge();
+    }
+
+    function updateCompassBadge() {
+      if (state.isManualMode) {
+        el.compassStatusBadge.textContent = 'Modo Manual';
+        el.compassStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else if (state.compassActive) {
+        el.compassStatusBadge.textContent = 'Bússola OK';
+        el.compassStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+      } else {
+        el.compassStatusBadge.textContent = 'Bússola Inativa';
+        el.compassStatusBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+      }
+    }
+
+    function updateAzimuthDisplay() {
+      const deg = state.currentAzimuth;
+      const card = getCardinalDirection(deg);
+      el.valCurrentAzimuth.textContent = deg;
+      el.valCurrentCardinal.textContent = card;
+      el.manualSliderVal.textContent = `${deg}° (${card})`;
+    }
+
+    function clearRadar() {
+      state.sectors.fill(0);
+      state.peakSectorIndex = -1;
+      state.peakSectorValue = 0;
+      el.valPeakAzimuth.textContent = '--';
+      el.valPeakCardinal.textContent = '';
+      showToast('Radar limpo. Pronto para nova varredura.', 'info');
+    }
+
+    // =========================================================================
+    // PROCESSAMENTO DE ÁUDIO & LOOP DE RENDERIZAÇÃO
+    // =========================================================================
+
+    function processAudioFrame() {
+      if (!state.isAudioActive || !state.analyser) return;
+
+      state.analyser.getByteFrequencyData(state.freqDataByte);
+      state.analyser.getFloatFrequencyData(state.freqDataFloat);
+
+      const minFreq = Math.max(0, state.targetFreq - state.bandwidth);
+      const maxFreq = state.targetFreq + state.bandwidth;
+      const startBin = Math.max(0, freqToBin(minFreq));
+      const endBin = Math.min(state.freqDataByte.length - 1, freqToBin(maxFreq));
+
+      let maxByte = 0;
+      let maxDb = -100;
+
+      for (let i = startBin; i <= endBin; i++) {
+        if (state.freqDataByte[i] > maxByte) {
+          maxByte = state.freqDataByte[i];
+        }
+        if (state.freqDataFloat[i] > maxDb) {
+          maxDb = state.freqDataFloat[i];
+        }
+      }
+
+      const pct = Math.round((maxByte / 255) * 100);
+      state.currentSignalPct = pct;
+      state.currentSignalDb = isFinite(maxDb) ? Math.round(maxDb) : -100;
+
+      if (pct > state.peakHoldPct) {
+        state.peakHoldPct = pct;
+      }
+
+      // Atualiza medidores no DOM
+      el.valSignalPct.textContent = pct;
+      el.valSignalDb.textContent = state.currentSignalDb;
+      el.valPeakHold.textContent = `${state.peakHoldPct}%`;
+      el.barSignalLevel.style.width = `${pct}%`;
+      el.barPeakMarker.style.left = `${Math.min(99, state.peakHoldPct)}%`;
+
+      // Registra no setor do Radar Polar se a varredura estiver ativa
+      if (!state.isScanningPaused) {
+        const sectorIdx = Math.floor(((state.currentAzimuth + SECTOR_DEG / 2) % 360) / SECTOR_DEG);
+        if (pct > state.sectors[sectorIdx]) {
+          state.sectors[sectorIdx] = pct;
+
+          // Atualiza direção do pico global
+          if (pct > state.peakSectorValue) {
+            state.peakSectorValue = pct;
+            state.peakSectorIndex = sectorIdx;
+            const peakDeg = Math.round(sectorIdx * SECTOR_DEG) % 360;
+            el.valPeakAzimuth.textContent = `${peakDeg}°`;
+            el.valPeakCardinal.textContent = getCardinalDirection(peakDeg);
+          }
+        }
+      }
+    }
+
+    /**
+     * Retorna uma cor de mapa de calor (azul/ciano -> verde -> âmbar -> vermelho)
+     */
+    function getHeatColor(valuePct, alpha = 0.85) {
+      const ratio = Math.max(0, Math.min(1, valuePct / 100));
+      if (ratio < 0.35) {
+        // Ciano escuro para Ciano
+        return `rgba(6, 182, 212, ${alpha * (0.35 + ratio)})`;
+      } else if (ratio < 0.65) {
+        // Verde esmeralda para Amarelo/Âmbar
+        return `rgba(245, 158, 11, ${alpha})`;
+      } else {
+        // Laranja forte para Vermelho
+        return `rgba(239, 68, 68, ${alpha})`;
+      }
+    }
+
+    /**
+     * Desenha o Radar Polar 360°
+     */
+    function drawRadar() {
+      const canvas = el.radarCanvas;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = radarCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const cx = w / 2;
+      const cy = h / 2;
+      const maxR = Math.min(cx, cy) - 24;
+
+      // Fundo do Radar
+      ctx.clearRect(0, 0, w, h);
+      const bgGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, maxR);
+      bgGrad.addColorStop(0, '#0f172a');
+      bgGrad.addColorStop(1, '#020617');
+      ctx.fillStyle = bgGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Anéis concêntricos (25%, 50%, 75%, 100%)
+      ctx.strokeStyle = 'rgba(51, 65, 85, 0.55)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, (maxR * i) / 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Linhas radiais a cada 45°
+      for (let deg = 0; deg < 360; deg += 45) {
+        const rad = ((deg - 90) * Math.PI) / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(rad) * maxR, cy + Math.sin(rad) * maxR);
+        ctx.stroke();
+      }
+
+      // Desenha os 72 setores gravados
+      for (let i = 0; i < NUM_SECTORS; i++) {
+        const val = state.sectors[i];
+        if (val <= 1) continue;
+
+        const centerDeg = i * SECTOR_DEG;
+        const startRad = ((centerDeg - SECTOR_DEG / 2 - 90) * Math.PI) / 180;
+        const endRad = ((centerDeg + SECTOR_DEG / 2 - 90) * Math.PI) / 180;
+        const r = (val / 100) * maxR;
+
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, startRad, endRad);
+        ctx.closePath();
+        ctx.fillStyle = getHeatColor(val, 0.8);
+        ctx.fill();
+
+        // Destaque na borda do setor de pico
+        if (i === state.peakSectorIndex) {
+          ctx.strokeStyle = '#fef08a';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+      }
+
+      // Ponteiro ao vivo (onde o celular está apontando agora)
+      const pointerRad = ((state.currentAzimuth - 90) * Math.PI) / 180;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(pointerRad) * maxR, cy + Math.sin(pointerRad) * maxR);
+      ctx.strokeStyle = state.isScanningPaused ? '#94a3b8' : '#22d3ee';
+      ctx.lineWidth = 2.5;
+      ctx.shadowColor = '#06b6d4';
+      ctx.shadowBlur = state.isScanningPaused ? 0 : 10;
+      ctx.stroke();
+
+      // Triângulo na ponta do ponteiro
+      const tipX = cx + Math.cos(pointerRad) * (maxR + 4);
+      const tipY = cy + Math.sin(pointerRad) * (maxR + 4);
+      ctx.beginPath();
+      ctx.arc(tipX, tipY, 3.5, 0, Math.PI * 2);
+      ctx.fillStyle = state.isScanningPaused ? '#94a3b8' : '#22d3ee';
+      ctx.fill();
+      ctx.restore();
+
+      // Ponto central
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fill();
+
+      // Rótulos Cardeais (N, L, S, O)
+      ctx.font = '700 13px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const labels = [
+        { text: 'N', deg: 0, color: '#ef4444' },
+        { text: 'L', deg: 90, color: '#94a3b8' },
+        { text: 'S', deg: 180, color: '#94a3b8' },
+        { text: 'O', deg: 270, color: '#94a3b8' },
+      ];
+      labels.forEach(lbl => {
+        const rad = ((lbl.deg - 90) * Math.PI) / 180;
+        const lx = cx + Math.cos(rad) * (maxR + 14);
+        const ly = cy + Math.sin(rad) * (maxR + 14);
+        ctx.fillStyle = lbl.color;
+        ctx.fillText(lbl.text, lx, ly);
+      });
+
+      ctx.restore();
+    }
+
+    /**
+     * Desenha o Analisador de Espectro (200 Hz a 6000 Hz) com destaque na Banda Alvo
+     */
+    function drawSpectrum() {
+      const canvas = el.spectrumCanvas;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+
+      const ctx = spectrumCtx;
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      const w = rect.width;
+      const h = rect.height;
+      const padBottom = 18;
+      const plotH = h - padBottom;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grade de fundo
+      ctx.strokeStyle = 'rgba(30, 41, 59, 0.8)';
+      ctx.lineWidth = 1;
+      [0.25, 0.5, 0.75].forEach(ratio => {
+        const y = plotH * ratio;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(w, y);
+        ctx.stroke();
+      });
+
+      // Destaque da Banda Alvo (Passa-Banda)
+      const bandLow = Math.max(MIN_FREQ_DISPLAY, state.targetFreq - state.bandwidth);
+      const bandHigh = Math.min(MAX_FREQ_DISPLAY, state.targetFreq + state.bandwidth);
+      const xLow = ((bandLow - MIN_FREQ_DISPLAY) / (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) * w;
+      const xHigh = ((bandHigh - MIN_FREQ_DISPLAY) / (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) * w;
+      const xCenter = ((state.targetFreq - MIN_FREQ_DISPLAY) / (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) * w;
+
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+      ctx.fillRect(xLow, 0, Math.max(2, xHigh - xLow), plotH);
+
+      // Linha central da frequência alvo
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.85)';
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xCenter, 0);
+      ctx.lineTo(xCenter, plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Desenha as barras/curva do espectro se o microfone estiver ativo
+      if (state.isAudioActive && state.freqDataByte) {
+        const startBin = freqToBin(MIN_FREQ_DISPLAY);
+        const endBin = Math.min(state.freqDataByte.length - 1, freqToBin(MAX_FREQ_DISPLAY));
+        const totalBins = Math.max(1, endBin - startBin);
+
+        ctx.beginPath();
+        ctx.moveTo(0, plotH);
+
+        for (let i = startBin; i <= endBin; i++) {
+          const freq = binToFreq(i);
+          const x = ((freq - MIN_FREQ_DISPLAY) / (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) * w;
+          const val = state.freqDataByte[i] / 255;
+          const y = plotH - val * (plotH - 6);
+          ctx.lineTo(x, y);
+        }
+
+        ctx.lineTo(w, plotH);
+        ctx.closePath();
+
+        const grad = ctx.createLinearGradient(0, 0, 0, plotH);
+        grad.addColorStop(0, 'rgba(6, 182, 212, 0.85)');
+        grad.addColorStop(1, 'rgba(6, 182, 212, 0.1)');
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.strokeStyle = '#22d3ee';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Clique em "Iniciar Mic" para visualizar o espectro', w / 2, plotH / 2);
+      }
+
+      // Eixo X (Frequências em kHz)
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 10px JetBrains Mono, monospace';
+      ctx.textAlign = 'center';
+      [500, 1000, 2000, 3000, 4000, 5000, 6000].forEach(f => {
+        const x = ((f - MIN_FREQ_DISPLAY) / (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) * w;
+        if (x > 16 && x < w - 16) {
+          const label = f >= 1000 ? `${f / 1000}k` : `${f}`;
+          ctx.fillText(label, x, h - 5);
+        }
+      });
+
+      ctx.restore();
+    }
+
+    function mainLoop() {
+      processAudioFrame();
+      drawRadar();
+      drawSpectrum();
+      requestAnimationFrame(mainLoop);
+    }
+
+    // =========================================================================
+    // INTERAÇÃO NO ESPECTRO (Toque/Clique para escolher frequência)
+    // =========================================================================
+
+    function handleSpectrumPointer(e) {
+      const rect = el.spectrumCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const freq = Math.round((MIN_FREQ_DISPLAY + ratio * (MAX_FREQ_DISPLAY - MIN_FREQ_DISPLAY)) / 10) * 10;
+      const clamped = Math.max(300, Math.min(6000, freq));
+      setTargetFrequency(clamped);
+    }
+
+    el.spectrumCanvas.addEventListener('click', handleSpectrumPointer);
+    el.spectrumCanvas.addEventListener('touchstart', (e) => {
+      handleSpectrumPointer(e);
+    }, { passive: true });
+
+    // =========================================================================
+    // REGISTRO DE TRIANGULAÇÃO (Com GPS Opcional)
+    // =========================================================================
+
+    function saveReading() {
+      const label = el.inputLocationLabel.value.trim() || `Ponto #${state.readings.length + 1}`;
+      const hasPeak = state.peakSectorIndex !== -1;
+      const azimuth = hasPeak ? Math.round(state.peakSectorIndex * SECTOR_DEG) % 360 : state.currentAzimuth;
+      const intensity = hasPeak ? Math.round(state.peakSectorValue) : state.currentSignalPct;
+      const cardinal = getCardinalDirection(azimuth);
+      const timestamp = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+      const reading = {
+        id: Date.now(),
+        label,
+        azimuth,
+        cardinal,
+        freq: state.targetFreq,
+        intensity,
+        timestamp,
+        coords: null
+      };
+
+      // Tenta obter GPS rapidamente sem travar o salvamento
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            reading.coords = `${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)}`;
+            renderReadings();
+          },
+          () => { /* GPS negado ou indisponível, segue sem coordenadas */ },
+          { enableHighAccuracy: true, timeout: 4000 }
+        );
+      }
+
+      state.readings.unshift(reading);
+      el.inputLocationLabel.value = '';
+      renderReadings();
+      showToast(`Leitura "${label}" salva (${azimuth}° ${cardinal})!`, 'success');
+    }
+
+    function renderReadings() {
+      if (state.readings.length === 0) {
+        el.readingsList.innerHTML = '';
+        el.readingsList.appendChild(el.emptyReadingsMsg);
+        el.copyAllContainer.classList.add('hidden');
+        return;
+      }
+
+      el.copyAllContainer.classList.remove('hidden');
+      el.readingsList.innerHTML = state.readings.map(r => `
+        <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold text-sm text-slate-100 truncate">${escapeHtml(r.label)}</span>
+              <span class="text-[10px] font-mono text-slate-500">${r.timestamp}</span>
+            </div>
+            <div class="text-xs font-mono mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+              <span class="text-amber-400 font-bold">Azimute: ${r.azimuth}° (${r.cardinal})</span>
+              <span class="text-cyan-400">${r.freq} Hz</span>
+              <span class="text-slate-300">Pico: ${r.intensity}%</span>
+            </div>
+            ${r.coords ? `<div class="text-[10px] font-mono text-emerald-400/80 mt-0.5">GPS: ${r.coords}</div>` : ''}
+          </div>
+          <button onclick="deleteReading(${r.id})" title="Remover" class="p-2 rounded-lg text-slate-500 hover:text-red-400 hover:bg-red-950/40 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    window.deleteReading = function(id) {
+      state.readings = state.readings.filter(r => r.id !== id);
+      renderReadings();
+    };
+
+    function copyAllReadings() {
+      if (state.readings.length === 0) return;
+      const lines = ['📡 *Radar Acústico - Leituras de Triangulação*', ''];
+      state.readings.forEach((r, idx) => {
+        let line = `${idx + 1}. *${r.label}* (${r.timestamp})\n   • Direção do Pico: *${r.azimuth}° (${r.cardinal})*\n   • Frequência: ${r.freq} Hz | Intensidade: ${r.intensity}%`;
+        if (r.coords) {
+          line += `\n   • GPS: https://maps.google.com/?q=${r.coords.replace(/\s+/g, '')}`;
+        }
+        lines.push(line);
+      });
+      copyTextToClipboard(lines.join('\n'));
+    }
+
+    // =========================================================================
+    // EVENT LISTENERS
+    // =========================================================================
+
+    el.btnToggleAudio.addEventListener('click', toggleAudio);
+    el.btnCompass.addEventListener('click', activateCompass);
+    el.btnManualMode.addEventListener('click', () => toggleManualMode());
+
+    el.sliderManualAzimuth.addEventListener('input', (e) => {
+      state.currentAzimuth = parseInt(e.target.value, 10);
+      updateAzimuthDisplay();
+    });
+
+    el.btnPauseScan.addEventListener('click', () => {
+      state.isScanningPaused = !state.isScanningPaused;
+      if (state.isScanningPaused) {
+        el.labelPause.textContent = 'Retomar Varredura';
+        el.btnPauseScan.classList.add('border-amber-500/50', 'bg-amber-950/30', 'text-amber-200');
+        showToast('Varredura pausada.', 'info');
+      } else {
+        el.labelPause.textContent = 'Pausar Varredura';
+        el.btnPauseScan.classList.remove('border-amber-500/50', 'bg-amber-950/30', 'text-amber-200');
+        showToast('Varredura retomada.', 'info');
+      }
+    });
+
+    el.btnClearRadar.addEventListener('click', clearRadar);
+    el.btnDetectPeak.addEventListener('click', detectPeakFrequency);
+
+    el.btnResetPeakHold.addEventListener('click', () => {
+      state.peakHoldPct = 0;
+      el.valPeakHold.textContent = '0%';
+      el.barPeakMarker.style.left = '0%';
+    });
+
+    el.sliderTargetFreq.addEventListener('input', (e) => {
+      setTargetFrequency(parseInt(e.target.value, 10));
+    });
+
+    el.sliderBandwidth.addEventListener('input', (e) => {
+      state.bandwidth = parseInt(e.target.value, 10);
+      el.labelBandwidth.textContent = `±${state.bandwidth} Hz`;
+    });
+
+    el.btnSaveReading.addEventListener('click', saveReading);
+    el.btnCopyAll.addEventListener('click', copyAllReadings);
+    el.btnClearReadings.addEventListener('click', () => {
+      state.readings = [];
+      renderReadings();
+      showToast('Lista de leituras limpa.', 'info');
+    });
+
+    // Inicia o loop de renderização ao carregar a página
+    window.addEventListener('load', () => {
+      updateAzimuthDisplay();
+      mainLoop();
+    });
+  </script>
+</body>
+</html>
