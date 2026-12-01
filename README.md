@@ -1,6 +1,8 @@
 # Radar Acústico Direcional
 
-Aplicação web em arquivo único ([`radar_acustico_direcional.html`](radar_acustico_direcional.html)) para auxiliar na localização direcional de fontes sonoras tonais (como alarmes e bipes intermitentes) utilizando o microfone e a bússola do celular.
+Aplicação web em arquivo único ([`index.html`](index.html)) para auxiliar na localização direcional de fontes sonoras tonais (como alarmes e bipes intermitentes) utilizando o microfone e a bússola do celular.
+
+**Acesso online (GitHub Pages):** https://steixeiradecarvalho.github.io/radaracustico/
 
 ## Recursos
 
@@ -17,7 +19,7 @@ Como o acesso ao microfone (`getUserMedia`) e aos sensores de orientação exige
 python3 -m http.server 8000
 ```
 
-Depois, acesse `http://localhost:8000/radar_acustico_direcional.html` no navegador.
+Depois, acesse `http://localhost:8000/` no navegador.
 
 ### Dicas de medição
 
